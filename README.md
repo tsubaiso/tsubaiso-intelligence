@@ -20,6 +20,8 @@ Atlas と Knowledge から取得できる範囲は、サーバーが利用者本
 
 本パッケージは2つのフックを同梱する。どちらも手元で動き、データを外部へ送らない。1つは書込前の警告フックで、Claude Code と Claude Agent SDK では、Bash と MCP の `dispatch` のすべての呼び出しの前に判定が走り、ツバイソPSA/IMA のレコードを作る呼び出しにだけ案内を出す。呼び出しは止めない（詳細は ti-core のスキルの記事 `ti-core_safety-gate.md`）。もう1つのフックは、MCP の `dispatch` でツバイソPSA/IMA へ書き込む呼び出しのうち、userType に `builder` を付けていないものを止め、`builder` を付けてやり直すよう Claude に返す（詳細は ti-core のスキルの記事 `ti-core_capability-preflight.md`）。
 
+2つのフックは、Claude を動かす端末の python3 で動く。python3 が無い端末（Windows など）では、フックは何もせずに終わり、Claude の動作は止めないが、上の案内と userType の確認は行われない。macOS で Command Line Tools を入れていない端末では、フックが python3 を起動したときに、Command Line Tools のインストールを求める画面が表示されることがある。その場合は Command Line Tools をインストールする。
+
 Tsubaiso Intelligenceの概要・安全性・使い始めるまでの流れは、[製品ページ](https://tsubaiso.jp/about_tsubaiso/tsubaiso-intelligence.html)（どなたでも閲覧可）に掲載している。
 
 導入の手順と使い方は、ツバイソヘルプデスクの記事に掲載している。手順は AI クライアントや Salesforce の画面の変更に合わせて更新する。そのため README には手順を記載せず、記事を正とする。
