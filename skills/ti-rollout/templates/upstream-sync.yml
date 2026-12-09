@@ -96,7 +96,7 @@ jobs:
             # 既存 PR は使い回されるため、タイトルを更新しないと立てた時点の版が残り続ける。
             # 中身は最新なのにタイトルが古いという状態は、管理者が「もう見た PR」と読み飛ばす原因になる。
             # ただしタイトルは表示の問題なので、失敗しても配ることを止めない。
-            gh pr edit "$EXISTING" --title "Tsubaiso Intelligence Skill v${VERSION} に追従" \
+            gh pr edit "$EXISTING" --title "TIエージェントスキル v${VERSION} に追従" \
               || echo "タイトルの更新に失敗しました。マージは続けます。"
             exit 0
           fi
@@ -110,7 +110,7 @@ jobs:
           gh pr create \
             --base "$BASE_BRANCH" \
             --head "$SYNC_BRANCH" \
-            --title "Tsubaiso Intelligence Skill v${VERSION} に追従" \
+            --title "TIエージェントスキル v${VERSION} に追従" \
             --body-file "${RUNNER_TEMP}/pr-body.md"
           NUMBER=$(gh pr list --head "$SYNC_BRANCH" --state open --json number -q '.[0].number')
           echo "number=${NUMBER}" >> "$GITHUB_OUTPUT"

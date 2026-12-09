@@ -1,10 +1,10 @@
-# Tsubaiso Intelligence Skill
+# TIエージェントスキル
 
-Tsubaiso Intelligence Skill is a set of Claude skills for customers of Tsubaiso PSA and Tsubaiso IMA, the project-management and inventory-management products built on Salesforce. The skills help Claude look up product data, load and update records, configure metadata, produce business documents, and support rollout, proof-of-concept, and operations decisions. The plugin bundles two connectors, Tsubaiso Atlas (semantic definitions and SOQL recipes) and Tsubaiso Knowledge (product documentation), and is used together with Salesforce's own MCP server for your org. It includes two hooks that run locally and send no data: one shows a notice before Claude creates records in your org, and the other rejects a write call to your Salesforce org that does not set the userType "builder", so that Claude resends it with that value. The Standard and Enterprise plans of Tsubaiso Intelligence, or a trial, are required.
+TIエージェントスキル (tsubaiso-intelligence-skill) is a set of Claude skills for customers of Tsubaiso PSA and Tsubaiso IMA, the project-management and inventory-management products built on Salesforce. The skills help Claude look up product data, load and update records, configure metadata, produce business documents, and support rollout, proof-of-concept, and operations decisions. The plugin bundles two connectors, Tsubaiso Atlas (semantic definitions and SOQL recipes) and Tsubaiso Knowledge (product documentation), and is used together with Salesforce's own MCP server for your org. It includes two hooks that run locally and send no data: one shows a notice before Claude creates records in your org, and the other rejects a write call to your Salesforce org that does not set the userType "builder", so that Claude resends it with that value. The Standard and Enterprise plans of Tsubaiso Intelligence, or a trial, are required.
 
-Tsubaiso Intelligence（サービス）の**配布スキルパッケージ（プラグイン）**です。PSA/IMA（Salesforce）業務を Claude が支援するためのスキル群を収録します。
+ツバイソ・インテリジェンス（TI）の**配布スキルパッケージ（プラグイン）**です。RobotERPツバイソ（PSA・IMA・ERP）の業務を、Claude が行うためのスキル群を収録します。
 
-> 用語: 「Tsubaiso Intelligence」はサービス総称、「Tsubaiso Intelligence Skill」は本配布物（プラグイン）の名称です（GLOSSARY 準拠）。
+> 用語: 「ツバイソ・インテリジェンス（TI。英語の表記は Tsubaiso Intelligence）」はサービスの名前、「TIエージェントスキル」は本配布物（プラグイン）の名前です。
 
 ## 導入と使い方
 

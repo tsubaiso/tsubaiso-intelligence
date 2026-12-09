@@ -1,4 +1,4 @@
-Tsubaiso Intelligence Skill 利用条件 / Terms of Use
+TIエージェントスキル 利用条件 / Terms of Use
 
 Copyright (c) 2026 TSUBAISO, Inc. All rights reserved.
 

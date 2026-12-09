@@ -1,7 +1,7 @@
 {
   "name": "tsubaiso-intelligence-skill",
-  "version": "0.92.2",
-  "description": "Tsubaiso Intelligence Skill — PSA/IMA（Salesforce）業務の参照・データ投入・メタデータ構成・帳票・仕様可視化・更新支援・ローカル API 操作と、導入／ロールアウト／PoC／開発運用ライフサイクル判断を担うスキル群。",
+  "version": "0.92.3",
+  "description": "TIエージェントスキル — RobotERPツバイソ（PSA・IMA・ERP）の業務を、AIエージェントで行うためのプラグインです。業務の参照・データ投入・メタデータ構成・帳票・仕様可視化・更新支援・ローカル API 操作と、導入／ロールアウト／PoC／開発運用ライフサイクル判断を担います。",
   "author": { "name": "TSUBAISO, Inc." },
   "repository": "https://github.com/tsubaiso/tsubaiso-intelligence",
   "license": "SEE LICENSE IN LICENSE.md",
