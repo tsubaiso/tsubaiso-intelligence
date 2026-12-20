@@ -29,10 +29,12 @@
        有効なレコードだけ。絞り込みの無いクエリは打たない（起点の Id の IN だけで引く）。
        配下でたどった案件（親案件・社内取引統括案件の参照）にも marker と protect の確かめを掛ける。
        案件以外のもので、所属の案件が集めた案件の外にあるもの（別の参照でたどった、ほかの案件のレコード）があれば止める。
+       所属の案件の項目を持たないもの（請求予定明細など）は、案件を持つ見出しへの参照の先で確かめる＝見出しが集めた対象に無く、
+       見出しの所属の案件が集めた案件の外なら止める。
        社員部門マスタ・部門の配下はたどらない（担当者・次の承認者・工数などの参照から、案件の配下の外の伝票を拾うため）。
        確かめるだけの一覧には、各レコードの起点の案件・たどった段数・所属の案件を出す
     2. 製品が親と一緒に無効にするもの（明細・案件メンバー・管理会計2）は、たどるが自分では無効にしない。
-       案件の予算（管理会計2・案件・区分1）だけは生成元が無いので、編集可にしてから無効にする
+       案件の予算（管理会計2・案件・区分1）だけは生成元が無いので、編集可にしてから無効にする（配下でたどった案件の予算も同じ）
     3. 深いもの（参照のつながりが長いもの）から無効にする。締め済みは先にまとめてロックを外す（却下が要るため無効にしないものは外さない）。
        承認済み・申請中は、--reject-approvals のときだけ却下してから無効にする（承認の API で却下する。匿名の Apex は使わない）。
        明細の単位が商品の単位と違う見出しは、先に明細の単位を直す
@@ -43,7 +45,7 @@
     7. 途中で止まっても、同じ設定で流し直せば、有効のまま残るものだけを処理する（無効にしたものは引かない）
     削除しない。名前に「[無効]」を手で付けない（製品が付ける）。無効を有効へ戻さない（管理会計が作り直される）
 """
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 import argparse
 import datetime as dt
@@ -222,6 +224,64 @@ def cols(org, obj, extra=None):
     if extra:
         c.append(extra)
     return ",".join(dict.fromkeys(c))
+
+
+def header_refs(org, obj):
+    """所属の案件の項目を持たないオブジェクト（請求予定明細など）の、案件を持つオブジェクト（見出し）への参照の項目"""
+    if project_ref(org, obj):
+        return []
+    fs = [(f["name"], [t for t in (f.get("referenceTo") or []) if t.endswith("__c")])
+          for f in org.describe(obj).get("fields", []) if f.get("type") == "reference" and f.get("name", "").endswith("__c")]
+    org.preload(t for _, ts in fs for t in ts)
+    return [n for n, ts in fs if any(project_ref(org, t) for t in ts)]
+
+
+def strays(org, tree):
+    """集めた案件の外の案件に属するもの（別の参照でたどった、ほかの案件のレコード）の説明の一覧。
+    所属の案件の項目を持つものはその値で、持たないものは見出しへの参照の先で確かめる。見出しが集めた対象に無ければ、
+    無効のものも含めて見出しの所属の案件を引き、集めた案件の外（か空）なら外のものとする"""
+    pobj = P + "tb_Project__c"
+    pj_ids = {rid for rid, (obj, r, d) in tree.items() if obj == pobj}
+    out = [f"{org.label(obj)} {r.get('Name') or rid}（所属の案件 {(r.get(P + 'tb_Project__r') or {}).get('Name') or r[P + 'tb_Project__c']}）"
+           for rid, (obj, r, d) in tree.items() if obj != pobj and r.get(P + "tb_Project__c") and r[P + "tb_Project__c"] not in pj_ids]
+    by_obj, outside = {}, {}
+    for rid, (obj, r, d) in tree.items():
+        if obj != pobj:
+            by_obj.setdefault(obj, []).append(rid)
+    for obj, ids in by_obj.items():
+        fs = header_refs(org, obj)
+        for part in (chunks(ids) if fs else []):
+            for r in org.query(f"SELECT Id,Name,{','.join(fs)} FROM {obj} WHERE Id IN {ids_in(part)}"):
+                for f in fs:
+                    if r.get(f) and r[f] not in tree:
+                        outside.setdefault(r[f], []).append(f"{org.label(obj)} {r.get('Name') or r['Id']}")
+    by_hobj = {}
+    for ref in outside:
+        hobj = org.obj_of(ref)
+        if hobj and project_ref(org, hobj):
+            by_hobj.setdefault(hobj, []).append(ref)
+    for hobj, refs in by_hobj.items():
+        for part in chunks(refs):
+            for h in org.query(f"SELECT Id,Name,{P}tb_Project__c,{P}tb_Project__r.Name FROM {hobj} WHERE Id IN {ids_in(part)}"):
+                if h.get(P + "tb_Project__c") not in pj_ids:
+                    pj = (h.get(P + "tb_Project__r") or {}).get("Name") or "なし"
+                    out += [f"{x}（見出し {org.label(hobj)} {h.get('Name')}・所属の案件 {pj}）" for x in outside[h["Id"]]]
+    return out
+
+
+def retire_projects(org, run, projects):
+    """projects: [(rec, depth)]。案件の予算（管理会計2・案件・区分1）を編集可にして無効にしてから、深い案件から無効にする。
+    予算は生成元が無く、製品が案件と一緒に無効にしないため。配下でたどった案件（親案件の参照）も同じ"""
+    ma2 = P + "tb_ManagementAccounting2__c"
+    for part in chunks([r["Id"] for r, d in projects]):
+        for b in org.query(f"SELECT Id,Name FROM {ma2} WHERE {P}tb_Project__c IN {ids_in(part)} AND {P}tb_Type__c = '案件' "
+                           f"AND {P}tb_Classification__c = '区分1' AND {INV} = false"):
+            run.log(f"  予算 {b['Name']} → 編集可にして無効")
+            if run.apply:
+                res = org.update(ma2, b["Id"], {P + "tb_Editable__c": True, INV: True})
+                if res != "OK":
+                    run.failed.append({"object": ma2, "id": b["Id"], "name": b["Name"], "error": res[:300]})
+    run.retire_all([(P + "tb_Project__c", r) for r, d in sorted(projects, key=lambda x: -x[1]) if not r.get(INV)])
 
 
 # ---------------------------------------------------------------- 集める
@@ -463,10 +523,8 @@ def main():
     if prot & {r["Id"] for r in sub_pjs}:
         print("当日のデモの案件（protect）が、配下でたどった案件に入っている。止めた", file=sys.stderr)
         return 2
-    # 案件以外のものは、所属の案件が集めた案件の中にあること（別の参照でたどった、ほかの案件のレコードを無効にしない）
-    pj_ids = {rid for rid, (obj, r, d) in tree.items() if obj == pobj}
-    stray = [f"{org.label(obj)} {r.get('Name') or rid}（所属の案件 {(r.get(P + 'tb_Project__r') or {}).get('Name') or r[P + 'tb_Project__c']}）"
-             for rid, (obj, r, d) in tree.items() if obj != pobj and r.get(P + "tb_Project__c") and r[P + "tb_Project__c"] not in pj_ids]
+    # 案件以外のものは、所属の案件（無ければ見出しの所属の案件）が集めた案件の中にあること（ほかの案件のレコードを無効にしない）
+    stray = strays(org, tree)
     if stray:
         print(f"集めた案件の外の案件に属するものがある。止めた: {stray[:10]}", file=sys.stderr)
         return 2
@@ -520,24 +578,14 @@ def main():
         if hids:
             run.fix_units(hobj, hids)
 
-    # 3. 深いものから無効にする（起点の案件は最後）
-    items = sorted(((obj, r, d) for obj, r, d in tree.values() if obj not in CASCADE and d > 0), key=lambda x: -x[2])
+    # 3. 深いものから無効にする（案件は 4. で予算のあとに）
+    items = sorted(((obj, r, d) for obj, r, d in tree.values() if obj not in CASCADE and obj != pobj and d > 0), key=lambda x: -x[2])
     print(f"\n[3] 案件の配下を深いものから無効にする {len(items)}件")
     run.retire_all([(o, r) for o, r, d in items])
 
-    # 4. 案件の予算（管理会計2・案件・区分1）→ 案件
+    # 4. 案件の予算（管理会計2・案件・区分1）→ 案件（配下でたどった案件を深いものから、起点の案件は最後）
     print("\n[4] 案件の予算（管理会計2・案件・区分1）→ 案件")
-    if pjs:
-        ma2 = P + "tb_ManagementAccounting2__c"
-        for part in chunks(pjs):
-            for r in org.query(f"SELECT Id,Name FROM {ma2} WHERE {P}tb_Project__c IN {ids_in(part)} AND {P}tb_Type__c = '案件' "
-                               f"AND {P}tb_Classification__c = '区分1' AND {INV} = false"):
-                run.log(f"  予算 {r['Name']} → 編集可にして無効")
-                if a.apply:
-                    res = org.update(ma2, r["Id"], {P + "tb_Editable__c": True, INV: True})
-                    if res != "OK":
-                        run.failed.append({"object": ma2, "id": r["Id"], "name": r["Name"], "error": res[:300]})
-        run.retire_all([(pobj, r) for r in active(pjs)])
+    retire_projects(org, run, [(r, d) for obj, r, d in tree.values() if obj == pobj])
 
     # 5. 社員部門マスタ → 部門（部門は最後）
     print("\n[5] 社員部門マスタ → 部門")

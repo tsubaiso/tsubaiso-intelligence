@@ -73,3 +73,15 @@
   message: "ツバイソへの確認事項を書く前に helpdesk/skill-procedure/custom_001_ツバイソへの照会と照会票の作り方.md を開き、区分を判定して照会票を作る"
   owner: "helpdesk/skill-procedure/custom_001_ツバイソへの照会と照会票の作り方.md"
   note: "トリガが応答本文なので post でしか成立しない。本書自身を読んだ回の言及（区分の説明など）も拾うため advisory に置く"
+
+- id: evidence_before_coverage_claim
+  severity: advisory
+  lane: [post]
+  trigger:
+    text_all: ["(組織|Sandbox|本番|レコード|伝票)", "(漏れなし|漏れはありません|すべて元に戻|元に戻しました|影響しません|影響はありません)"]
+  requires:
+    read_path: "ti-core_evidence"
+    scope: session
+  message: "組織について「漏れなし」「元に戻した」「影響しません」と書く前に helpdesk/skill-procedure/ti-core_evidence.md を開き、根拠の1行と確かめた母集合・件数を添える"
+  owner: "helpdesk/skill-procedure/ti-core_evidence.md"
+  note: "トリガが応答本文なので post でしか成立しない。文面の判定は偽陽性を避けられないので advisory に置く。「問題ありません」「すべて」は日常語と切れないので外し、組織の語との共起を必須にした（knowledge_lookup_before_capability_claim の note2 と同じ考え方）"
