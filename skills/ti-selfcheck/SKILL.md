@@ -5,7 +5,7 @@ version: 1.0.0
 updated: 2026-11-18
 ---
 
-<!-- plugin-version: 0.99.3 -->
+<!-- plugin-version: 0.99.4 -->
 
 # ti-selfcheck
 

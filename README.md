@@ -1,6 +1,6 @@
 # TIエージェントスキル
 
-TIエージェントスキル (tsubaiso-intelligence-skill) is a set of Claude skills for customers of Tsubaiso PSA and Tsubaiso IMA, the project-management and inventory-management products built on Salesforce, and of Tsubaiso ERP, the accounting product. The skills help Claude look up product data, load and update records, configure metadata, produce business documents, and support rollout, proof-of-concept, and operations decisions. The plugin bundles two connectors, Tsubaiso Atlas (semantic definitions and SOQL recipes) and Tsubaiso Knowledge (product documentation), and is used together with Salesforce's own MCP server for your org. It includes two hooks that run locally and send no data: one shows a notice before Claude creates records in your org, and the other rejects a write call to your Salesforce org that does not set the userType "builder", so that Claude resends it with that value. The Standard and Enterprise plans of Tsubaiso Intelligence, or a trial, are required.
+TIエージェントスキル (tsubaiso-intelligence-skill) is a set of Claude skills for customers of Tsubaiso PSA and Tsubaiso IMA, the project-management and inventory-management products built on Salesforce, and of Tsubaiso ERP, the accounting product. The skills help Claude look up product data, load and update records, configure metadata, produce business documents, and support rollout, proof-of-concept, and operations decisions. The plugin bundles two connectors, Tsubaiso Atlas (semantic definitions and SOQL recipes) and Tsubaiso Knowledge (product documentation), and is used together with Salesforce's own MCP server for your org (Tsubaiso PSA and Tsubaiso IMA). For Tsubaiso ERP, the skills use the MCP server for Tsubaiso ERP. It includes two hooks that run locally and send no data: one shows a notice before Claude creates records in your org, and the other rejects a write call to your Salesforce org that does not set the writeMode "direct" (or the userType "builder" on connections that have no writeMode), so that Claude resends it with that value. The Standard and Enterprise plans of Tsubaiso Intelligence, or a trial, are required.
 
 ツバイソ・インテリジェンス（TI）の**配布スキルパッケージ（プラグイン）**です。RobotERPツバイソ（PSA・IMA・ERP）の業務を、Claude が行うためのスキル群を収録します。
 
@@ -18,9 +18,9 @@ TIエージェントスキル (tsubaiso-intelligence-skill) is a set of Claude s
 
 Atlas と Knowledge から取得できる範囲は、サーバーが利用者本人の資格で判定する。AI クライアント側に、取得範囲を設定する項目は無い。
 
-本パッケージは2つのフックを同梱する。どちらも手元で動き、データを外部へ送らない。1つは書込前の警告フックで、Claude Code と Claude Agent SDK では、Bash と MCP の `dispatch` のすべての呼び出しの前に判定が走り、ツバイソPSA/IMA のレコードを作る呼び出しにだけ案内を出す。呼び出しは止めない（詳細は ti-core のスキルの記事 `ti-core_safety-gate.md`）。もう1つのフックは、MCP の `dispatch` でツバイソPSA/IMA へ書き込む呼び出しのうち、userType に `builder` を付けていないものを止め、`builder` を付けてやり直すよう Claude に返す（詳細は ti-core のスキルの記事 `ti-core_capability-preflight.md`）。
+本パッケージは2つのフックを同梱する。どちらも手元で動き、データを外部へ送らない。1つは書込前の警告フックで、Claude Code と Claude Agent SDK では、Bash と MCP の `dispatch` のすべての呼び出しの前に判定が走り、ツバイソPSA/IMA のレコードを作る呼び出しにだけ案内を出す。呼び出しは止めない（詳細は ti-core のスキルの記事 `ti-core_safety-gate.md`）。もう1つのフックは、MCP の `dispatch` でツバイソPSA/IMA へ書き込む呼び出しのうち、writeMode に `direct`（writeMode の欄が無い接続では userType に `builder`）を付けていないものを止め、付けてやり直すよう Claude に返す（詳細は ti-core のスキルの記事 `ti-core_capability-preflight.md`）。
 
-2つのフックは、Claude を動かす端末の python3 で動く。python3 が無い端末（Windows など）では、フックは何もせずに終わり、Claude の動作は止めないが、上の案内と userType の確認は行われない。macOS で Command Line Tools を入れていない端末では、フックが python3 を起動したときに、Command Line Tools のインストールを求める画面が表示されることがある。その場合は Command Line Tools をインストールする。
+2つのフックは、Claude を動かす端末の python3 で動く。python3 が無い端末（Windows など）では、フックは何もせずに終わり、Claude の動作は止めないが、上の案内と、writeMode・userType の確認は行われない。macOS で Command Line Tools を入れていない端末では、フックが python3 を起動したときに、Command Line Tools のインストールを求める画面が表示されることがある。その場合は Command Line Tools をインストールする。
 
 Tsubaiso Intelligenceの概要・安全性・使い始めるまでの流れは、[製品ページ](https://tsubaiso.jp/about_tsubaiso/tsubaiso-intelligence.html)（どなたでも閲覧可）に掲載している。
 

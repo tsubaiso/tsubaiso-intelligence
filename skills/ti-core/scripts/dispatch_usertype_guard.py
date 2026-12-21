@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""dispatch_usertype_guard.py — Salesforceの接続の dispatch で書き込むときに userType「builder」を付けさせる。
+"""dispatch_usertype_guard.py — Salesforceの接続の dispatch で書き込むときに、画面の制約を受けない指定
+（userType「builder」、または writeMode「direct」）を付けさせる。
 
 Claude Code の PreToolUse フックとして、配布プラグインの plugin.json から dispatch_usertype_guard.sh を経て呼ばれる。
 
@@ -13,6 +14,20 @@ Headless 360 の `dispatch` は `userType` を受け取る。ツールの説明�
 Claude のコネクタでは通り、同じユーザーが直接 MCP で接続すると拒否された）。
 `builder` なら、接続しているユーザーが「アプリケーションのカスタマイズ」の権限を持つとき REST API と
 同じ扱いで通る。権限を持たないユーザーでは `builder` は無視されるだけで害は無い。
+
+2026年12月から、`userType` の欄が無く、代わりに `writeMode`（`direct`／`checked`）を受け取る接続がある。
+検証組織で 2026-12-15 に確かめた結果は次のとおりで、`writeMode` があるときは `userType` でなく
+`writeMode` が効く（システム管理者の接続。Subject だけを指定した ToDo の作成）。
+
+- `writeMode: direct`（`userType: builder` も指定）＝ 201 で作成できる
+- `writeMode: checked`（`userType: builder` も指定）＝ 400（画面の必須の検査で拒否）
+
+2026-12-20 に別の検証組織の接続で取り直しても同じだった（`userType: builder` だけ＝201、
+`writeMode: direct`＋`userType: builder`＝201、`writeMode: checked`＋`userType: builder`＝400）。
+`writeMode: direct` だけ（`userType` なし）の結果は、このフックが止めていたため未確認。
+
+`userType` だけを求めると、この接続では欄が無いため指定できず、すべての書き込みが止まる。
+
 スキルの規律（ti-core の description の (4)）だけでは、読まれずに素通りすることがあるため、
 道具の層で止める。
 
@@ -20,10 +35,12 @@ Claude のコネクタでは通り、同じユーザーが直接 MCP で接続�
 
 - ツール名が `__dispatch` で終わり、method が GET 以外で、url が Salesforce の接続のパス
   （`/services/`・`/headless/` で始まる。絶対URLや先頭の / が無い形もパスの部分で見る）で、
-  `userType` が `builder` でないとき
-  （`business`・指定なし・その他の値）、permissionDecision=deny と理由を返す。
+  画面の制約を受けない指定が無いとき、permissionDecision=deny と理由を返す。
+  `writeMode` に値があれば `direct` だけを通し（`checked` は `userType: builder` があっても止める）、
+  `writeMode` が無ければ `userType: builder` だけを通す（`business`・指定なし・その他の値は止める）。
   POST でも参照の `parameterizedSearch`（日本語の名前で引く経路）は止めない
-  モデルは理由に従い、userType に builder を付けて同じ呼び出しをやり直す
+  モデルは理由に従い、ツールの入力の定義にある欄を指定して同じ呼び出しをやり直す。
+  フックはツールの入力の定義を読めないため、理由には両方の欄の指定を書く
 - それ以外は何も出さない（権限の確認の流れに触れない。allow は返さない）
 - どの入力でも exit 0。読めない入力・想定外の形は黙って通す
 - 標準ライブラリだけで動く
@@ -35,10 +52,11 @@ import sys
 from urllib.parse import urlsplit
 
 REASON = (
-    "[TI] Salesforceの接続の dispatch で書き込むときは userType に builder を付ける。"
-    "business や指定なしだと、画面のページレイアウトの制約（必須・参照のみ・選択リスト値）で検査され、"
-    "メール記録の作成も拒否される。userType に builder を付けて、同じ呼び出しをやり直す。"
-    "builder でも同じエラーなら、接続しているユーザーの権限（アプリケーションのカスタマイズを持たない）による検査なので、"
+    "[TI] Salesforceの接続の dispatch で書き込むときは、画面の制約を受けない指定を付ける。"
+    "ツールの入力の定義に writeMode の欄があれば writeMode に direct、userType の欄があれば userType に builder を指定して、"
+    "同じ呼び出しをやり直す。ほかの値（checked・business）や指定なしだと、"
+    "画面のページレイアウトの制約（必須・参照のみ・選択リスト値）で検査され、メール記録の作成も拒否される。"
+    "direct・builder でも同じエラーなら、接続しているユーザーの権限（アプリケーションのカスタマイズを持たない）による検査なので、"
     "エラーの種類ごとに次の操作を選ぶ。必須と示された項目は値を指定して再送信する。"
     "件名が選択リスト値に無いと拒否されたら、選択リスト値で業務上の要件を満たせるならその値で再送信する。"
     "選択リスト値に無い件名の設定・メール記録の作成・要求から除けない参照のみの項目への書き込みは、"
@@ -70,6 +88,9 @@ def detect(event):
         return False
     if path.endswith("/parameterizedsearch"):  # POST だが参照（組織のデータを変えない）
         return False
+    write_mode = str(tin.get("writeMode") or "").strip().lower()
+    if write_mode:  # writeMode があるときは、接続は userType でなく writeMode に従う
+        return write_mode != "direct"
     return str(tin.get("userType") or "").strip().lower() != "builder"
 
 
@@ -110,6 +131,18 @@ def selftest():
             "method": "POST", "url": url, "userType": "builder"}}, False),
         ("PATCH・Builder（大文字・前後の空白）", {"tool_name": "mcp__x__dispatch", "tool_input": {
             "method": "PATCH", "url": url + "/00T000000000001", "userType": " Builder "}}, False),
+        ("POST・writeMode direct（userType の欄が無い接続）", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "POST", "url": url, "body": {"Subject": "x"}, "writeMode": "direct"}}, False),
+        ("DELETE・writeMode Direct（大文字・前後の空白）", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "DELETE", "url": url + "/00T000000000001", "writeMode": " Direct "}}, False),
+        ("POST・writeMode checked", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "POST", "url": url, "writeMode": "checked"}}, True),
+        ("POST・writeMode checked＋userType builder（writeMode が効く）", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "POST", "url": url, "writeMode": "checked", "userType": "builder"}}, True),
+        ("POST・writeMode 空文字＋userType builder", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "POST", "url": url, "writeMode": "", "userType": "builder"}}, False),
+        ("POST・writeMode 空文字", {"tool_name": "mcp__x__dispatch", "tool_input": {
+            "method": "POST", "url": url, "writeMode": ""}}, True),
         ("GET・business（dispatch）", {"tool_name": "mcp__x__dispatch", "tool_input": {
             "method": "GET", "url": url, "userType": "business"}}, False),
         ("GET・指定なし（dispatch）", {"tool_name": "mcp__x__dispatch", "tool_input": {

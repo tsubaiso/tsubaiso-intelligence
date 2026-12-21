@@ -39,7 +39,7 @@ Claude Code の PreToolUse フックとして、配布プラグインの plugin.
 
 > - **依存事実**: 製品の Apex のカスタムアクションは `/services/data/vXX.0/actions/custom/apex/{名前空間}__{クラス名}` のパスで呼ばれ、参照だけのものと書き込むものが同じ形で並ぶ。MCP の `dispatch` の `tool_input` のキー名は `method`／`url`／`body`
 > - **実証日**: 2026-10-30
-> - **実証コマンド**: 検証組織の接続で `dispatch_readonly` の `GET /services/data/v66.0/actions/custom/apex`（一覧に Getter と Creator・Deleter が並ぶ）。`dispatch` の `POST /services/data/v66.0/actions/custom/apex/tb_PSA__TbInvocableDetailMasterGetter`（本文 `{"inputs": []}`・`userType: builder`）で、200 と空の配列が返り、このフックの案内が出る（キー名が一致している）
+> - **実証コマンド**: 検証組織の接続で `dispatch_readonly` の `GET /services/data/v66.0/actions/custom/apex`（一覧に Getter と Creator・Deleter が並ぶ）。`dispatch` の `POST /services/data/v66.0/actions/custom/apex/tb_PSA__TbInvocableDetailMasterGetter`（本文 `{"inputs": []}`・`writeMode: direct`。その欄が無い接続では `userType: builder`）で、200 と空の配列が返り、このフックの案内が出る（キー名が一致している）
 
 自己検証: `python3 write_gate_notice.py --selftest`
 """
